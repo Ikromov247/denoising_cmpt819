@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-
+from tqdm import tqdm
 
 
 class DnCNN(nn.Module):
@@ -15,14 +15,18 @@ class DnCNN(nn.Module):
         ]
         # for d in range(depth):
         #   conv + BN + relu
-        depth_layers = [
-            nn.Conv2d(64, 64, 3, padding=1, bias=False),
-            nn.BatchNorm2d(64),
-            nn.ReLU(inplace=True)
-        ] * depth
+        depth_layers = []
+        for _ in range(depth):
+            depth_layers.extend(
+            [
+                nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1, bias=False),
+                nn.BatchNorm2d(num_features=64, affine=True),
+                nn.ReLU(inplace=True)
+            ]
+        )
         # final conv layer
         # conv
-        final_conv = [nn.Conv2d(64, input_dim, kernel_size=3, padding=1)]
+        final_conv = [nn.Conv2d(64, 3, kernel_size=3, padding=1)]
         # output (same dimension as input)
         self.model = nn.Sequential(
             *first_conv_layer,
@@ -44,14 +48,14 @@ for the 50 epochs.
 
 
 def train_dncnn(
-        model, 
-        training_loader, 
-        validation_loader, 
-        num_epochs,
-        optimizer_name, 
-        lr, 
-        weight_decay, 
-        momentum
+        model:torch.nn.Module, 
+        training_loader:torch.utils.data.DataLoader, 
+        validation_loader:torch.utils.data.DataLoader, 
+        num_epochs:int,
+        optimizer_name:str, 
+        lr:float, 
+        weight_decay:float, 
+        momentum:float=0.9
     ):
     """
     Parameters:
@@ -91,11 +95,18 @@ def train_dncnn(
     train_loss = [None]*num_epochs
     val_loss = [None]*num_epochs
 
+    
+    
     for epoch in range(num_epochs):
-        
         model.train()
+        train_epoch_loss = []
+        val_epoch_loss = []
+        
         #training loop
-        for noisy, gt in training_loader:
+        for noisy, gt in tqdm(training_loader, desc=f"Training loop, epoch {epoch+1}"):
+            
+            # noisy,gt of shape [batch, w, h, channels]
+            # cnn model expects the shape to be [batch, channels, w, h]
             noisy, gt = noisy.to(device), gt.to(device)
             optimizer.zero_grad()
             loss = criterion(
@@ -103,18 +114,20 @@ def train_dncnn(
             )
             loss.backward()
             optimizer.step()
-            train_loss[epoch] = loss.detach().cpu().numpy()
+            train_epoch_loss.append(loss.detach().cpu().numpy())
+        train_loss[epoch] = sum(train_epoch_loss) / len(train_epoch_loss)
+        
         # validation loop
         model.eval()
-
-        for noisy, gt in validation_loader:
+        for noisy, gt in tqdm(validation_loader, desc=f"Validation loop, epoch {epoch+1}"):
             noisy, gt = noisy.to(device), gt.to(device)
             
             pred = model(noisy)
             loss = criterion(
                 pred, gt
             )
-            val_loss[epoch] = loss.detach().cpu().numpy()
+            val_epoch_loss.append(loss.detach().cpu().numpy())
+        val_loss[epoch] = sum(val_epoch_loss) / len(val_epoch_loss)
 
         print(
             f"Epoch {epoch+1}: Train MSE loss: {train_loss[epoch]:.4f} Val MSE loss: {val_loss[epoch]:.4f}"
