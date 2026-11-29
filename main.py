@@ -1,3 +1,10 @@
+"""
+export CUDA_VISIBLE_DEVICES=2 nohup python .venv/bin/python main.py --seed 0 --lr 0.001 --depth 5
+export CUDA_VISIBLE_DEVICES=2 nohup python .venv/bin/python main.py --seed 0 --lr 0.005 --depth 10
+export CUDA_VISIBLE_DEVICES=2 nohup python .venv/bin/python main.py --seed 0 --lr 0.0005 --depth 14
+"""
+
+
 import time
 import logging
 from functools import wraps
@@ -12,12 +19,13 @@ from src.project import (
     dataset,
     rng_state
 )
-import os
+
 from datetime import datetime
 import json
 import uuid
+import fcntl
+import os
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "2"
 
 TRAINING_RECORDS_PATH = "training_records.jsonl"
 TESTING_RECORDS_PATH = "testing_records.jsonl"
@@ -36,8 +44,12 @@ def save_record(record, mode="train"):
         raise NameError(f"Wrong mode for records. {mode} passed but train or test expected")
 
     with open(dest_file, "a", encoding="utf-8") as f:
+        # lock file while writing to avoid concurrent writes 
+        fcntl.flock(f, fcntl.LOCK_EX)
         f.write(json.dumps(record, ensure_ascii=False) + "\n") # jsonl format
         f.flush()
+        os.fsync(f.fileno())
+        fcntl.flock(f, fcntl.LOCK_UN)
 
 def read_records(mode="train"):
     dest_file = None
@@ -54,29 +66,37 @@ def read_records(mode="train"):
         ]
 
 
-
 if __name__=="__main__":
     # Configure the root logger
     parser = argparse.ArgumentParser("Train a DnCNN model")
 
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--splitseed", type=int, default=0)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--depth", type=int, default=7)
     # parser.add_argument("")
     args = parser.parse_args()
 
+    run_id = str(uuid.uuid4())
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-        filename="app.log"
+        datefmt=DATE_FORMAT,
+        filename=f"{run_id}.log"
     )
 
     # Instantiate a logger for the current module
     logger = logging.getLogger(__name__)
+    logging.info(
+        f"Started run {run_id} with arguments: {vars(args)}"
+    )
 
     rng_state.init_rng(seed=args.seed)
     rng = rng_state.get_rng()
+
+    rng_state.init_split_rng(seed=args.splitseed)
+    split_rng = rng_state.get_rng() # use for splitting the data (in Dataset, down here )
+ 
 
     def measure_time(func):
         @wraps(func)
@@ -115,7 +135,7 @@ if __name__=="__main__":
     instances = df['instance_id'].unique()
 
     # randomize instances
-    rng.shuffle(instances)
+    split_rng.shuffle(instances)
 
     train_portion, test_portion, val_portion = 0.70, 0.15, 0.15
 
@@ -183,10 +203,10 @@ if __name__=="__main__":
     model = deepcnn.DnCNN(depth=args.depth)
 
     start = datetime.now()
-    run_id = str(uuid.uuid4())
+    
     logger.info(f"Started training, with run id {run_id}")
     model, train_loss, val_loss, best_val, best_epoch = deepcnn.train_dncnn(
-        model, 
+        model,
         run_id=run_id,
         training_loader=train_dataloader,
         validation_loader=val_dataloader,
@@ -207,15 +227,18 @@ if __name__=="__main__":
         "start_time": start.strftime(DATE_FORMAT),
         "end_time": end.strftime(DATE_FORMAT),
         "best_val_loss":best_val,
+        "best_epoch":best_epoch,
+        "epochs":NUM_EPOCHS,
+
         "train_loss": train_loss,
         "val_loss": val_loss,
-        "epochs":NUM_EPOCHS,
+        
         "lr":lr,
         "depth":args.depth,
         "seed":args.seed,
         "test_pairs":test_pair_ids,
-
+        "val_pairs":val_pair_ids
     }
 
-    torch.save(model.state_dict(), f"{run_id}_real_noise_model_weights.pth")
+    torch.save(model.state_dict(), f"{run_id}_real_noise_model.pth")
     save_record(record, mode="train")

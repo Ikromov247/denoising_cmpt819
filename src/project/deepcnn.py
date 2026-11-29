@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.optim.lr_scheduler import ExponentialLR
 from tqdm import tqdm
 import numpy as np
 
@@ -99,6 +100,8 @@ def train_dncnn(
     else:
         raise NameError(f"Optimizer {optimizer_name} is not supported")
 
+    # scheduler = ExponentialLR(optimizer, gamma=weight_decay)
+
     train_loss = [0.0]*num_epochs
     val_loss = [0.0]*num_epochs
 
@@ -111,7 +114,7 @@ def train_dncnn(
         val_epoch_loss = []
         
         #training loop
-        for noisy, gt in tqdm(training_loader, desc=f"Training loop, epoch {epoch+1}"):
+        for noisy, gt in tqdm(training_loader, desc=f"Training loop, epoch {epoch+1}", disable=True):
             
             # noisy,gt of shape [batch, w, h, channels]
             # cnn model expects the shape to be [batch, channels, w, h]
@@ -124,13 +127,14 @@ def train_dncnn(
             optimizer.step()
             train_epoch_loss.append(float(loss.detach().cpu().numpy()))
             del noisy, gt
-
+        
+        # scheduler.step()
         train_loss[epoch] = sum(train_epoch_loss) / len(train_epoch_loss)
         
         # validation loop
         model.eval()
         with torch.no_grad():
-            for noisy, gt in tqdm(validation_loader, desc=f"Validation loop, epoch {epoch+1}"):
+            for noisy, gt in tqdm(validation_loader, desc=f"Validation loop, epoch {epoch+1}", disable=True):
                 noisy, gt = noisy.to(device), gt.to(device)
                 
                 pred = model(noisy)
@@ -147,6 +151,7 @@ def train_dncnn(
                 "epoch": epoch,
                 "model_state_dict": model.state_dict(),
                 "optimizer_state_dict": optimizer.state_dict(),
+                # "scheduler_state_dict":scheduler.state_dict(),
                 "train_loss": train_loss[epoch],
                 "val_loss": val_loss[epoch],
             }

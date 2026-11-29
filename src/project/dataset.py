@@ -33,7 +33,7 @@ class CroppedDataset(Dataset):
         metadata = metadata[metadata['instance_id'].isin(instances)]
         # TEMP: limit metadata to 128 patches per image
         metadata = (
-            metadata.sample(frac=1, random_state=rng_state.get_rng()).groupby("pair_id").head(patches_per_image)
+            metadata.sample(frac=1, random_state=rng_state.get_split_rng()).groupby("pair_id").head(patches_per_image)
         )
         self.metadata = metadata.reset_index()
         self.is_label_residual = is_label_residual

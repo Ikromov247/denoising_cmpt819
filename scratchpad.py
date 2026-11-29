@@ -1,3 +1,5 @@
+
+
 """MOve identical images into different folders based on Lighting levels"""
 import shutil
 import os
