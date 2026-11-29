@@ -11,3 +11,6 @@ wheels/
 
 dataset/
 weights/
+*.log
+weights_old/
+temp/

@@ -1,7 +1,7 @@
 """
-export CUDA_VISIBLE_DEVICES=2 nohup python .venv/bin/python main.py --seed 0 --lr 0.001 --depth 5
-export CUDA_VISIBLE_DEVICES=2 nohup python .venv/bin/python main.py --seed 0 --lr 0.005 --depth 10
-export CUDA_VISIBLE_DEVICES=2 nohup python .venv/bin/python main.py --seed 0 --lr 0.0005 --depth 14
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --seed 0 --splitseed 0 --lr 0.001 --depth 17 > run1.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --seed 0 --splitseed 0 --lr 0.005 --depth 17 > run2.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --seed 0 --splitseed 0 --lr 0.0005 --depth 17 > run3.log 2>&1 &
 """
 
 
@@ -25,7 +25,7 @@ import json
 import uuid
 import fcntl
 import os
-
+import sys
 
 TRAINING_RECORDS_PATH = "training_records.jsonl"
 TESTING_RECORDS_PATH = "testing_records.jsonl"
@@ -78,11 +78,19 @@ if __name__=="__main__":
     args = parser.parse_args()
 
     run_id = str(uuid.uuid4())
+    run_dir = f"weights/{run_id}"
+    try:
+        os.makedirs(run_dir)
+    except FileExistsError:
+        print("UUID4 collison???? In 2026?")
+        print(f"restart the run with args {vars(args)}")
+        sys.exit(1)
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         datefmt=DATE_FORMAT,
-        filename=f"{run_id}.log"
+        filename=f"{run_dir}/run.log"
     )
 
     # Instantiate a logger for the current module
@@ -132,10 +140,10 @@ if __name__=="__main__":
     torch_rng = torch.Generator().manual_seed(args.seed)
 
     df = pd.read_csv("/u2/users/piz693/SIDD-small/SRGB/train/cropped_40/metadata.csv", index_col=0)
-    instances = df['instance_id'].unique()
+    instances = df['instance_id'].unique().to_numpy(dtype=object) #type: ignore
 
     # randomize instances
-    split_rng.shuffle(instances)
+    instances = split_rng.permutation(instances)
 
     train_portion, test_portion, val_portion = 0.70, 0.15, 0.15
 
@@ -208,6 +216,7 @@ if __name__=="__main__":
     model, train_loss, val_loss, best_val, best_epoch = deepcnn.train_dncnn(
         model,
         run_id=run_id,
+        run_dir=run_dir,
         training_loader=train_dataloader,
         validation_loader=val_dataloader,
         lr=lr,
@@ -240,5 +249,5 @@ if __name__=="__main__":
         "val_pairs":val_pair_ids
     }
 
-    torch.save(model.state_dict(), f"{run_id}_real_noise_model.pth")
+    torch.save(model.state_dict(), f"weights/{run_id}_real_noise_model.pth")
     save_record(record, mode="train")

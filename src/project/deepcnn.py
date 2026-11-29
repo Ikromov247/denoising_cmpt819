@@ -1,7 +1,6 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.optim.lr_scheduler import ExponentialLR
 from tqdm import tqdm
 import numpy as np
 
@@ -55,6 +54,7 @@ for the 50 epochs.
 def train_dncnn(
         model:torch.nn.Module, 
         run_id:str,
+        run_dir:str,
         training_loader:torch.utils.data.DataLoader, 
         validation_loader:torch.utils.data.DataLoader, 
         num_epochs:int,
@@ -70,6 +70,8 @@ def train_dncnn(
         Model to be trained
     run_id:str
         unique uuid4 identifier for the run
+    run_dir:str:
+        directory to save the weights
     training_loader:torch.utils.data.Dataloader
         Data loader containing training data. should return noisy,gt
     validation_loader:torch.utils.data.Dataloader
@@ -156,13 +158,13 @@ def train_dncnn(
                 "val_loss": val_loss[epoch],
             }
 
-            torch.save(checkpoint, f"{run_id}_last_checkpoint.pth")
+            torch.save(checkpoint, f"{run_dir}/{run_id}_last_checkpoint.pth")
 
             
             if val_loss[epoch] < best_val:
                 best_val = val_loss[epoch]
                 best_epoch = epoch
-                torch.save(checkpoint, f"{run_id}_best_checkpoint.pth")
+                torch.save(checkpoint, f"{run_dir}/{run_id}_best_checkpoint.pth")
             
         print(f"Epoch {epoch+1}: Train MSE loss: {train_loss[epoch]:.4f} Val MSE loss: {val_loss[epoch]:.4f}")
         # end epoch
