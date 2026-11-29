@@ -3,7 +3,6 @@ import logging
 from functools import wraps
 import argparse
 
-import numpy as np
 import torch
 import pandas as pd
 from torch.utils.data import DataLoader
@@ -13,6 +12,45 @@ from src.project import (
     dataset,
     rng_state
 )
+import os
+from datetime import datetime
+import json
+
+os.environ["CUDA_VISIBLE_DEVICES"] = "2"
+
+TRAINING_RECORDS_PATH = "training_records.jsonl"
+TESTING_RECORDS_PATH = "testing_records.jsonl"
+DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+def save_record(record, mode):
+    """
+    dest:train|test
+    """
+    dest_file = None
+    if mode=="train":
+        dest_file = TRAINING_RECORDS_PATH
+    elif mode=="test":
+        dest_file = TESTING_RECORDS_PATH
+    else:
+        raise NameError(f"Wrong mode for records. {mode} passed but train or test expected")
+
+    with open(dest_file, "a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n") # jsonl format
+        f.flush()
+
+def read_records(mode):
+    dest_file = None
+    if mode=="train":
+        dest_file = TRAINING_RECORDS_PATH
+    elif mode=="test":
+        dest_file = TESTING_RECORDS_PATH
+    else:
+        raise NameError(f"Wrong mode for records. {mode} passed but train or test expected")
+
+    with open(dest_file, "r", encoding="utf-8") as f:
+        return [
+            json.loads(line) for line in f if line.strip()
+        ]
 
 
 
@@ -22,6 +60,7 @@ if __name__=="__main__":
 
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--depth", type=int, default=7)
     # parser.add_argument("")
 
     args = parser.parse_args()
@@ -100,7 +139,6 @@ if __name__=="__main__":
         is_label_residual=False
     )
 
-
     test_dataset = dataset.CroppedDataset(
         dataset_dir, 
         dataset_dir + "/" + metadata_filename, 
@@ -125,12 +163,6 @@ if __name__=="__main__":
     test_dataloader = DataLoader(test_dataset, batch_size=64, shuffle=True)
     val_dataloader = DataLoader(val_dataset, batch_size=64, shuffle=False)
 
-    import os
-    os.environ["CUDA_VISIBLE_DEVICES"] = "2"
-
-    # start training for 5 epochs on val (small dataset)
-    model = deepcnn.DnCNN(depth=17)
-
     """
     We initialize the weights by the method in [34] and use SGD with
     weight decay of 0.0001, a momentum of 0.9 and a mini-batch
@@ -146,11 +178,11 @@ if __name__=="__main__":
     MOMENTUM = 0.9
     CRITERION = torch.nn.MSELoss()
 
+    model = deepcnn.DnCNN(depth=args.depth)
 
-    import time
-    start = time.time()
-    print(f"Training started at {start}")
-    model, train_loss, val_loss = deepcnn.train_dncnn(
+    start = datetime.now()
+    logger.info("Started training")
+    model, train_loss, val_loss, best_val = deepcnn.train_dncnn(
         model, 
         training_loader=train_dataloader,
         validation_loader=val_dataloader,
@@ -160,9 +192,22 @@ if __name__=="__main__":
         weight_decay=WEIGHT_DECAY,
         momentum=MOMENTUM,
     )
-    end = time.time()
-    print(f"Training ended after {end-start} seconds, or {(end-start)/60} minutes")
+    end = datetime.now()
+    logger.info(f"Training ended after {end-start}")
 
     torch.save({"test_instances":test_instances}, "test_instances.pth")
 
+    record = {
+        "start_time": start.strftime(DATE_FORMAT),
+        "end_time": end.strftime(DATE_FORMAT),
+        "best_val_loss":best_val,
+        "train_loss": train_loss,
+        "val_loss": val_loss,
+        "epochs":NUM_EPOCHS,
+        "lr":lr,
+        "depth":args.depth,
+        "seed":args.seed
+    }
+
+    save_record(record, mode="training")
     torch.save(model.state_dict(), "real_noise_model_weights.pth")

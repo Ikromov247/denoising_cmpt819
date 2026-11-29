@@ -99,7 +99,8 @@ def train_dncnn(
     train_loss = [0.0]*num_epochs
     val_loss = [0.0]*num_epochs
 
-    
+    best_val = -np.inf
+    best_epoch = 0
     
     for epoch in range(num_epochs):
         model.train()
@@ -135,23 +136,27 @@ def train_dncnn(
                 )
                 val_epoch_loss.append(loss.detach().cpu().numpy())
                 del noisy, gt, pred
-                
-            val_loss[epoch] = np.mean(val_epoch_loss)
 
-            checkpoint = {
+            
+            val_loss[epoch] = np.mean(val_epoch_loss)
+            if val_loss[epoch] < best_val:
+                best_val = val_loss[epoch]
+                best_epoch = epoch
+                
+                checkpoint = {
                     "epoch": epoch,
                     "model_state_dict": model.state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
                     "train_loss": train_loss[epoch],
                     "val_loss": val_loss[epoch],
                 }
-            # overwrites old checkpoint
-            torch.save(checkpoint, "checkpoint.pth")
-        
+                # overwrites old checkpoint
+                torch.save(checkpoint, "checkpoint.pth")
+            
         print(
             f"Epoch {epoch+1}: Train MSE loss: {train_loss[epoch]:.4f} Val MSE loss: {val_loss[epoch]:.4f}"
         )
         # end epoch
     
     # end training
-    return model, train_loss, val_loss
+    return model, train_loss, val_loss, best_val
