@@ -53,6 +53,7 @@ for the 50 epochs.
 
 def train_dncnn(
         model:torch.nn.Module, 
+        run_id:str,
         training_loader:torch.utils.data.DataLoader, 
         validation_loader:torch.utils.data.DataLoader, 
         num_epochs:int,
@@ -66,6 +67,8 @@ def train_dncnn(
     ----------------
     model:torch.nn.Module
         Model to be trained
+    run_id:str
+        unique uuid4 identifier for the run
     training_loader:torch.utils.data.Dataloader
         Data loader containing training data. should return noisy,gt
     validation_loader:torch.utils.data.Dataloader
@@ -99,9 +102,9 @@ def train_dncnn(
     train_loss = [0.0]*num_epochs
     val_loss = [0.0]*num_epochs
 
-    best_val = -np.inf
+    best_val = np.inf
     best_epoch = 0
-    
+
     for epoch in range(num_epochs):
         model.train()
         train_epoch_loss = []
@@ -119,10 +122,10 @@ def train_dncnn(
             )
             loss.backward()
             optimizer.step()
-            train_epoch_loss.append(loss.detach().cpu().numpy())
+            train_epoch_loss.append(float(loss.detach().cpu().numpy()))
             del noisy, gt
 
-        train_loss[epoch] = np.mean(train_epoch_loss)
+        train_loss[epoch] = sum(train_epoch_loss) / len(train_epoch_loss)
         
         # validation loop
         model.eval()
@@ -134,29 +137,30 @@ def train_dncnn(
                 loss = criterion(
                     pred, gt
                 )
-                val_epoch_loss.append(loss.detach().cpu().numpy())
+                val_epoch_loss.append(float(loss.detach().cpu().numpy()))
                 del noisy, gt, pred
 
             
-            val_loss[epoch] = np.mean(val_epoch_loss)
+            val_loss[epoch] = sum(val_epoch_loss) / len(val_epoch_loss)
+
+            checkpoint = {
+                "epoch": epoch,
+                "model_state_dict": model.state_dict(),
+                "optimizer_state_dict": optimizer.state_dict(),
+                "train_loss": train_loss[epoch],
+                "val_loss": val_loss[epoch],
+            }
+
+            torch.save(checkpoint, f"{run_id}_last_checkpoint.pth")
+
+            
             if val_loss[epoch] < best_val:
                 best_val = val_loss[epoch]
                 best_epoch = epoch
-                
-                checkpoint = {
-                    "epoch": epoch,
-                    "model_state_dict": model.state_dict(),
-                    "optimizer_state_dict": optimizer.state_dict(),
-                    "train_loss": train_loss[epoch],
-                    "val_loss": val_loss[epoch],
-                }
-                # overwrites old checkpoint
-                torch.save(checkpoint, "checkpoint.pth")
+                torch.save(checkpoint, f"{run_id}_best_checkpoint.pth")
             
-        print(
-            f"Epoch {epoch+1}: Train MSE loss: {train_loss[epoch]:.4f} Val MSE loss: {val_loss[epoch]:.4f}"
-        )
+        print(f"Epoch {epoch+1}: Train MSE loss: {train_loss[epoch]:.4f} Val MSE loss: {val_loss[epoch]:.4f}")
         # end epoch
     
     # end training
-    return model, train_loss, val_loss, best_val
+    return model, train_loss, val_loss, best_val, best_epoch

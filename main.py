@@ -15,6 +15,7 @@ from src.project import (
 import os
 from datetime import datetime
 import json
+import uuid
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "2"
 
@@ -22,7 +23,7 @@ TRAINING_RECORDS_PATH = "training_records.jsonl"
 TESTING_RECORDS_PATH = "testing_records.jsonl"
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
-def save_record(record, mode):
+def save_record(record, mode="train"):
     """
     dest:train|test
     """
@@ -38,7 +39,7 @@ def save_record(record, mode):
         f.write(json.dumps(record, ensure_ascii=False) + "\n") # jsonl format
         f.flush()
 
-def read_records(mode):
+def read_records(mode="train"):
     dest_file = None
     if mode=="train":
         dest_file = TRAINING_RECORDS_PATH
@@ -62,7 +63,6 @@ if __name__=="__main__":
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--depth", type=int, default=7)
     # parser.add_argument("")
-
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -108,6 +108,8 @@ if __name__=="__main__":
     top_left_coord:int
     original_image_path:str
     """
+    torch.manual_seed(args.seed)
+    torch_rng = torch.Generator().manual_seed(args.seed)
 
     df = pd.read_csv("/u2/users/piz693/SIDD-small/SRGB/train/cropped_40/metadata.csv", index_col=0)
     instances = df['instance_id'].unique()
@@ -159,8 +161,8 @@ if __name__=="__main__":
     )
 
 
-    train_dataloader = DataLoader(train_dataset, batch_size=64, shuffle=True)
-    test_dataloader = DataLoader(test_dataset, batch_size=64, shuffle=True)
+    train_dataloader = DataLoader(train_dataset, batch_size=64, shuffle=True, generator=torch_rng)
+    test_dataloader = DataLoader(test_dataset, batch_size=64, shuffle=False)
     val_dataloader = DataLoader(val_dataset, batch_size=64, shuffle=False)
 
     """
@@ -181,9 +183,11 @@ if __name__=="__main__":
     model = deepcnn.DnCNN(depth=args.depth)
 
     start = datetime.now()
-    logger.info("Started training")
-    model, train_loss, val_loss, best_val = deepcnn.train_dncnn(
+    run_id = str(uuid.uuid4())
+    logger.info(f"Started training, with run id {run_id}")
+    model, train_loss, val_loss, best_val, best_epoch = deepcnn.train_dncnn(
         model, 
+        run_id=run_id,
         training_loader=train_dataloader,
         validation_loader=val_dataloader,
         lr=lr,
@@ -195,9 +199,11 @@ if __name__=="__main__":
     end = datetime.now()
     logger.info(f"Training ended after {end-start}")
 
-    torch.save({"test_instances":test_instances}, "test_instances.pth")
+    test_pair_ids = test_dataset.metadata['pair_id'].unique().tolist()
+    val_pair_ids = val_dataset.metadata['pair_id'].unique().tolist()
 
     record = {
+        "id":run_id,
         "start_time": start.strftime(DATE_FORMAT),
         "end_time": end.strftime(DATE_FORMAT),
         "best_val_loss":best_val,
@@ -206,8 +212,10 @@ if __name__=="__main__":
         "epochs":NUM_EPOCHS,
         "lr":lr,
         "depth":args.depth,
-        "seed":args.seed
+        "seed":args.seed,
+        "test_pairs":test_pair_ids,
+
     }
 
-    save_record(record, mode="training")
-    torch.save(model.state_dict(), "real_noise_model_weights.pth")
+    torch.save(model.state_dict(), f"{run_id}_real_noise_model_weights.pth")
+    save_record(record, mode="train")

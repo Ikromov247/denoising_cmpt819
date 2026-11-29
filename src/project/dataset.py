@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 import skimage.io as skio
-from project import rng_state # single rng across files
+from src.project import rng_state # single rng across files
 
 
 class CroppedDataset(Dataset):
@@ -15,8 +15,7 @@ class CroppedDataset(Dataset):
             is_label_residual:bool=True, 
             transform=None,
             target_transform=None,
-            patches_per_image=128,
-            seed=67
+            patches_per_image=128
         ):
         """
         Parameters:
