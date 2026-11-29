@@ -168,7 +168,8 @@ if __name__=="__main__":
     scale = lambda x: x / 255.0
 
     logger.info("Split the datasets")
-
+    logger.info("Loading the dataset. It may take a while...")
+    start_dataset_loading = time.time()
     train_dataset = dataset.CroppedDataset(
         dataset_dir, 
         dataset_dir + "/" + metadata_filename, 
@@ -196,6 +197,7 @@ if __name__=="__main__":
         instances=val_instances,
         is_label_residual=False
     )
+    logger.info(f"Loading the dataset took {time.time() - start_dataset_loading} seconds. Surely gains are worth it")
 
 
     train_dataloader = DataLoader(train_dataset, batch_size=64, shuffle=True, generator=torch_rng)
@@ -236,7 +238,7 @@ if __name__=="__main__":
         logger=logger,
     )
     end = datetime.now()
-    logger.info(f"Training ended after {end-start}")
+    logger.info(f"Training ended after {(end-start).total_seconds() / 60} (was ~35 minutes pre dataset caching)")
 
     test_pair_ids = test_dataset.metadata['pair_id'].unique().tolist()
     val_pair_ids = val_dataset.metadata['pair_id'].unique().tolist()
