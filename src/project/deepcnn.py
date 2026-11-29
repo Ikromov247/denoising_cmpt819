@@ -2,10 +2,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from tqdm import tqdm
-
+import numpy as np
 
 class DnCNN(nn.Module):
-    def __init__(self, input_dim:int, depth:int):
+    def __init__(self, depth:int):
         super().__init__()
 
         # conv + relu
@@ -33,10 +33,14 @@ class DnCNN(nn.Module):
             *depth_layers,
             *final_conv
         )
+        for m in self.model.modules():
+            if isinstance(m, nn.Conv2d):
+                nn.init.kaiming_normal_(m.weight, nonlinearity="relu")
 
-    def forward(self, x):
-        # F.mse_loss()
-        return self.model(x)
+    def forward(self, noisy):
+        # returns clean 
+        noise = self.model(noisy)
+        return noisy - noise # clean
 
 """
 We initialize the weights by the method in [34] and use SGD with
@@ -87,13 +91,13 @@ def train_dncnn(
     criterion = nn.MSELoss()
     if optimizer_name.lower() == "sgd":
         optimizer = torch.optim.SGD(model.parameters(), lr=lr, weight_decay=weight_decay, momentum=momentum)
-    elif optimizer_name.lower == "adam":
+    elif optimizer_name.lower() == "adam":
         optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
     else:
         raise NameError(f"Optimizer {optimizer_name} is not supported")
 
-    train_loss = [None]*num_epochs
-    val_loss = [None]*num_epochs
+    train_loss = [0.0]*num_epochs
+    val_loss = [0.0]*num_epochs
 
     
     
@@ -115,20 +119,35 @@ def train_dncnn(
             loss.backward()
             optimizer.step()
             train_epoch_loss.append(loss.detach().cpu().numpy())
-        train_loss[epoch] = sum(train_epoch_loss) / len(train_epoch_loss)
+            del noisy, gt
+
+        train_loss[epoch] = np.mean(train_epoch_loss)
         
         # validation loop
         model.eval()
-        for noisy, gt in tqdm(validation_loader, desc=f"Validation loop, epoch {epoch+1}"):
-            noisy, gt = noisy.to(device), gt.to(device)
-            
-            pred = model(noisy)
-            loss = criterion(
-                pred, gt
-            )
-            val_epoch_loss.append(loss.detach().cpu().numpy())
-        val_loss[epoch] = sum(val_epoch_loss) / len(val_epoch_loss)
+        with torch.no_grad():
+            for noisy, gt in tqdm(validation_loader, desc=f"Validation loop, epoch {epoch+1}"):
+                noisy, gt = noisy.to(device), gt.to(device)
+                
+                pred = model(noisy)
+                loss = criterion(
+                    pred, gt
+                )
+                val_epoch_loss.append(loss.detach().cpu().numpy())
+                del noisy, gt, pred
+                
+            val_loss[epoch] = np.mean(val_epoch_loss)
 
+            checkpoint = {
+                    "epoch": epoch,
+                    "model_state_dict": model.state_dict(),
+                    "optimizer_state_dict": optimizer.state_dict(),
+                    "train_loss": train_loss[epoch],
+                    "val_loss": val_loss[epoch],
+                }
+            # overwrites old checkpoint
+            torch.save(checkpoint, "checkpoint.pth")
+        
         print(
             f"Epoch {epoch+1}: Train MSE loss: {train_loss[epoch]:.4f} Val MSE loss: {val_loss[epoch]:.4f}"
         )
