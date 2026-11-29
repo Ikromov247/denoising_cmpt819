@@ -3,6 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from tqdm import tqdm
 import numpy as np
+from src.project import metrics
 
 class DnCNN(nn.Module):
     def __init__(self, depth:int):
@@ -61,7 +62,8 @@ def train_dncnn(
         optimizer_name:str, 
         lr:float, 
         weight_decay:float, 
-        momentum:float=0.9
+        momentum:float,
+        logger
     ):
     """
     Parameters:
@@ -93,6 +95,7 @@ def train_dncnn(
         Trained model, training and validation loss for each epoch
     """
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    logger.info(f"Device {device} is available")
     model.to(device)
     criterion = nn.MSELoss()
     if optimizer_name.lower() == "sgd":
@@ -106,15 +109,19 @@ def train_dncnn(
 
     train_loss = [0.0]*num_epochs
     val_loss = [0.0]*num_epochs
+    run_psnr = [0.0]*num_epochs
 
-    best_val = np.inf
+    best_psnr = -np.inf
     best_epoch = 0
 
+
     for epoch in range(num_epochs):
+        logger.info(f"Starting epoch {epoch+1} training")
         model.train()
         train_epoch_loss = []
         val_epoch_loss = []
-        
+        epoch_psnr = []
+
         #training loop
         for noisy, gt in tqdm(training_loader, desc=f"Training loop, epoch {epoch+1}", disable=True):
             
@@ -132,6 +139,7 @@ def train_dncnn(
         
         # scheduler.step()
         train_loss[epoch] = sum(train_epoch_loss) / len(train_epoch_loss)
+        logger.info(f"Training epoch finished with loss {train_loss[epoch]}")
         
         # validation loop
         model.eval()
@@ -143,31 +151,35 @@ def train_dncnn(
                 loss = criterion(
                     pred, gt
                 )
+                epoch_psnr.append(
+                    metrics.batch_psnr(pred, gt).cpu()
+                )
                 val_epoch_loss.append(float(loss.detach().cpu().numpy()))
                 del noisy, gt, pred
 
             
             val_loss[epoch] = sum(val_epoch_loss) / len(val_epoch_loss)
+            run_psnr[epoch] = float(torch.cat(epoch_psnr).mean().item())
+            logger.info(f"Validation epoch finished, with PSNR {run_psnr[epoch]:.6f} and loss {val_loss[epoch]:.6f}")
 
             checkpoint = {
                 "epoch": epoch,
                 "model_state_dict": model.state_dict(),
+                "val_psnr":run_psnr[epoch],
                 "optimizer_state_dict": optimizer.state_dict(),
-                # "scheduler_state_dict":scheduler.state_dict(),
                 "train_loss": train_loss[epoch],
                 "val_loss": val_loss[epoch],
             }
 
-            torch.save(checkpoint, f"{run_dir}/{run_id}_last_checkpoint.pth")
+            torch.save(checkpoint, f"{run_dir}/last_checkpoint.pth")
 
-            
-            if val_loss[epoch] < best_val:
-                best_val = val_loss[epoch]
+            if run_psnr[epoch] > best_psnr:
+                # best_val = val_loss[epoch]
+                best_psnr = run_psnr[epoch]
                 best_epoch = epoch
-                torch.save(checkpoint, f"{run_dir}/{run_id}_best_checkpoint.pth")
+                torch.save(checkpoint, f"{run_dir}/best_checkpoint.pth")
             
-        print(f"Epoch {epoch+1}: Train MSE loss: {train_loss[epoch]:.4f} Val MSE loss: {val_loss[epoch]:.4f}")
         # end epoch
     
     # end training
-    return model, train_loss, val_loss, best_val, best_epoch
+    return model, train_loss, val_loss, run_psnr, best_psnr, best_epoch

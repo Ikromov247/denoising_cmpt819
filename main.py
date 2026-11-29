@@ -1,7 +1,7 @@
 """
-export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --seed 0 --splitseed 0 --lr 0.001 --depth 17 > run1.log 2>&1 &
-export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --seed 0 --splitseed 0 --lr 0.005 --depth 17 > run2.log 2>&1 &
-export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --seed 0 --splitseed 0 --lr 0.0005 --depth 17 > run3.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize lr" --seed 0 --splitseed 0 --lr 0.001 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run1.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize lr" --seed 0 --splitseed 0 --lr 0.005 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run2.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize lr" --seed 0 --splitseed 0 --lr 0.0005 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run3.log 2>&1 &
 """
 
 
@@ -9,6 +9,12 @@ import time
 import logging
 from functools import wraps
 import argparse
+from datetime import datetime
+import json
+import uuid
+import fcntl
+import os
+import sys
 
 import torch
 import pandas as pd
@@ -20,12 +26,6 @@ from src.project import (
     rng_state
 )
 
-from datetime import datetime
-import json
-import uuid
-import fcntl
-import os
-import sys
 
 TRAINING_RECORDS_PATH = "training_records.jsonl"
 TESTING_RECORDS_PATH = "testing_records.jsonl"
@@ -70,10 +70,12 @@ if __name__=="__main__":
     # Configure the root logger
     parser = argparse.ArgumentParser("Train a DnCNN model")
 
+    parser.add_argument("--runname", type=str)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--splitseed", type=int, default=0)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--depth", type=int, default=7)
+    parser.add_argument("--datasetdir", type=str)
     # parser.add_argument("")
     args = parser.parse_args()
 
@@ -90,8 +92,14 @@ if __name__=="__main__":
         level=logging.INFO,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         datefmt=DATE_FORMAT,
-        filename=f"{run_dir}/run.log"
+        handlers=[
+            logging.FileHandler(f"{run_dir}/run.log", encoding="utf-8"),
+            logging.StreamHandler(sys.stdout), 
+        ],
     )
+    
+    dataset_dir = args.datasetdir
+    metadata_filename = "metadata.csv"
 
     # Instantiate a logger for the current module
     logger = logging.getLogger(__name__)
@@ -126,8 +134,7 @@ if __name__=="__main__":
     # |---- patchID_{noisy,clean}.png
     # |---- patchID_{noisy,clean}.png
     # |---- patchID_{noisy,clean}.png
-    dataset_dir = "/u2/users/piz693/SIDD-small/SRGB/train/cropped_40"
-    metadata_filename = "metadata.csv"
+    
 
     """
     instance_id:str
@@ -139,7 +146,7 @@ if __name__=="__main__":
     torch.manual_seed(args.seed)
     torch_rng = torch.Generator().manual_seed(args.seed)
 
-    df = pd.read_csv("/u2/users/piz693/SIDD-small/SRGB/train/cropped_40/metadata.csv", index_col=0)
+    df = pd.read_csv(dataset_dir + "/" + metadata_filename, index_col=0)
     instances = df['instance_id'].unique().to_numpy(dtype=object) #type: ignore
 
     # randomize instances
@@ -159,6 +166,8 @@ if __name__=="__main__":
                 or set(test_instances) & set(val_instances)), "Error in dataset split"
 
     scale = lambda x: x / 255.0
+
+    logger.info("Split the datasets")
 
     train_dataset = dataset.CroppedDataset(
         dataset_dir, 
@@ -192,7 +201,7 @@ if __name__=="__main__":
     train_dataloader = DataLoader(train_dataset, batch_size=64, shuffle=True, generator=torch_rng)
     test_dataloader = DataLoader(test_dataset, batch_size=64, shuffle=False)
     val_dataloader = DataLoader(val_dataset, batch_size=64, shuffle=False)
-
+    logger.info("Loaded the datasets")
     """
     We initialize the weights by the method in [34] and use SGD with
     weight decay of 0.0001, a momentum of 0.9 and a mini-batch
@@ -213,7 +222,7 @@ if __name__=="__main__":
     start = datetime.now()
     
     logger.info(f"Started training, with run id {run_id}")
-    model, train_loss, val_loss, best_val, best_epoch = deepcnn.train_dncnn(
+    model, train_loss, val_loss, run_psnr, best_psnr, best_epoch = deepcnn.train_dncnn(
         model,
         run_id=run_id,
         run_dir=run_dir,
@@ -224,6 +233,7 @@ if __name__=="__main__":
         optimizer_name=OPTIMIZER_NAME,
         weight_decay=WEIGHT_DECAY,
         momentum=MOMENTUM,
+        logger=logger,
     )
     end = datetime.now()
     logger.info(f"Training ended after {end-start}")
@@ -232,22 +242,27 @@ if __name__=="__main__":
     val_pair_ids = val_dataset.metadata['pair_id'].unique().tolist()
 
     record = {
+        "run_name":args.runname,
         "id":run_id,
+        "run_dir":run_dir,
         "start_time": start.strftime(DATE_FORMAT),
         "end_time": end.strftime(DATE_FORMAT),
-        "best_val_loss":best_val,
+
+        "best_psnr":best_psnr,
         "best_epoch":best_epoch,
         "epochs":NUM_EPOCHS,
 
-        "train_loss": train_loss,
-        "val_loss": val_loss,
-        
         "lr":lr,
         "depth":args.depth,
         "seed":args.seed,
+
+        "run_psnr":run_psnr,
+        "train_loss": train_loss,
+        "val_loss": val_loss,
+        
         "test_pairs":test_pair_ids,
         "val_pairs":val_pair_ids
     }
 
-    torch.save(model.state_dict(), f"weights/{run_id}_real_noise_model.pth")
+    torch.save(model.state_dict(), f"{run_dir}/real_noise_model.pth")
     save_record(record, mode="train")

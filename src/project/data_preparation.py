@@ -3,7 +3,7 @@ from pathlib import Path
 import skimage.io as skio
 import numpy as np
 import pandas as pd
-
+from tqdm import tqdm
 
 class PatchMetadata(TypedDict):
     instance_id:str
@@ -34,7 +34,7 @@ def create_patched_dataset(src, dst, dim=256, dry_run=False)->list[PatchMetadata
     rows = []
 
     clean_images = src.glob("*/clean.png")
-    for clean_path in sorted(clean_images):
+    for clean_path in tqdm(sorted(clean_images), desc="Cropping images and saving them"):
         pair_dir = clean_path.parent
         noisy_path = pair_dir / "noisy.png"
         instance_id, lum = pair_dir.name.rsplit("_", 1)
@@ -47,8 +47,8 @@ def create_patched_dataset(src, dst, dim=256, dry_run=False)->list[PatchMetadata
             out.mkdir(parents=True, exist_ok=True)
 
         nh, nw = clean.shape[0] // dim, clean.shape[1] // dim
-        nh = min(nh, 20)
-        nw = min(nw, 20)
+        # nh = min(nh, 20)
+        # nw = min(nw, 20)
         for i in range(nh):
             for j in range(nw):
                 k = i * nw + j
