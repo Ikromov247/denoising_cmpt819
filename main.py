@@ -32,6 +32,13 @@ export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synth
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 25 > run_logs/fake2.log 2>&1 &
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 50 > run_logs/fake3.log 2>&1 &
 
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.005 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 15 > run_logs/fake3.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.005 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 25 > run_logs/fake3.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.005 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 50 > run_logs/fake3.log 2>&1 &
+
+# different split seed on best config
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Different split seed" --seed 0 --splitseed 42 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run17.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Different split seed" --seed 0 --splitseed 67 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run18.log 2>&1 &
 """
 
 
@@ -154,7 +161,7 @@ if __name__=="__main__":
     rng = rng_state.get_rng()
 
     rng_state.init_split_rng(seed=args.splitseed)
-    split_rng = rng_state.get_rng() # use for splitting the data (in Dataset, down here )
+    split_rng = rng_state.get_split_rng() # use for splitting the data (in Dataset, down here )
  
 
     def measure_time(func):
@@ -190,19 +197,21 @@ if __name__=="__main__":
     torch_rng = torch.Generator().manual_seed(args.seed)
 
     df = pd.read_csv(dataset_dir + "/" + metadata_filename, index_col=0)
+    scenes = ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010'] # df['instance_id'].str.split("_").apply(lambda x: x[1]).unique()
     instances = df['instance_id'].unique().to_numpy(dtype=object) #type: ignore
 
+    scenes = split_rng.permutation(scenes)
     # randomize instances
     instances = split_rng.permutation(instances)
 
     train_portion, test_portion, val_portion = 0.70, 0.15, 0.15
 
-    train_idx = int(len(instances) * train_portion)
-    test_idx = int(train_idx + len(instances) * test_portion)
+    train_idx = int(len(scenes) * train_portion)
+    test_idx = int(train_idx + len(scenes) * test_portion)
 
-    train_instances = instances[:train_idx]
-    test_instances = instances[train_idx:test_idx]
-    val_instances = instances[test_idx:]
+    train_instances = scenes[:train_idx]
+    test_instances = scenes[train_idx:test_idx]
+    val_instances = scenes[test_idx:]
 
     assert not (set(train_instances) & set(test_instances)
                 or set(train_instances) & set(val_instances)
