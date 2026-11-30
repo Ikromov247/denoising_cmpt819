@@ -12,10 +12,12 @@ class CroppedDataset(Dataset):
             dataset_dir:str, 
             metadata_path:str,
             instances:np.ndarray, 
-            is_label_residual:bool=True, 
+            is_label_residual:bool=False, 
             transform=None,
             target_transform=None,
-            patches_per_image=128
+            patches_per_image=128,
+            synthetic_noise=False,
+            sigma=0
         ):
         """
         Parameters:
@@ -61,6 +63,14 @@ class CroppedDataset(Dataset):
                     )
                 )
             )
+        
+        if synthetic_noise:
+            # convert to float32 for this 
+            # so synthetic noise runs need more memory
+            rng = rng_state.get_rng()
+            self.clean_images = self.clean_images.astype(np.float32)
+            self.noisy_images = self.clean_images + rng.normal(0.0, sigma, self.clean_images.shape).astype(np.float32) # memory intensive step
+            self.noisy_images = np.clip(self.noisy_images, 0.0, 255.0) # added gaussian noise can increase pixel intensities to above 255
 
         self.is_label_residual = is_label_residual
         self.transform = transform

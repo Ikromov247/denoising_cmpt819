@@ -1,3 +1,9 @@
+"""
+DeepCNN or DnCNN model, based on https://arxiv.org/pdf/1608.03981
+The implementation follows all hyperparameters laid out on the paper, 
+with the exception of learning rate and depth——I optimize them based on val.
+
+"""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

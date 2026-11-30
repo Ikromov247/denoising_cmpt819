@@ -1,7 +1,37 @@
 """
+# all commands run so far. 
+# optimize lr
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize lr" --seed 0 --splitseed 0 --lr 0.01 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run9.log 2>&1 &
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize lr" --seed 0 --splitseed 0 --lr 0.001 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run1.log 2>&1 &
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize lr" --seed 0 --splitseed 0 --lr 0.005 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run2.log 2>&1 &
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize lr" --seed 0 --splitseed 0 --lr 0.0005 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run3.log 2>&1 &
+
+# learning rate was too low here, discard
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.0005 --depth 1 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run8.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.0005 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run4.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.0005 --depth 10 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run5.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.0005 --depth 14 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run6.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.0005 --depth 21 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run7.log 2>&1 &
+
+# optimize depth, for real this time
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.005 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run10.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.005 --depth 10 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run11.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.005 --depth 14 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run12.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.005 --depth 21 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run13.log 2>&1 &
+
+# optimize depth with a higher lr
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Optimize depth" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run14.log 2>&1 &
+
+# Repeat experiment above with different seeds
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat experiment" --seed 42 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run15.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat experiment" --seed 67 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run16.log 2>&1 &
+
+
+# noisy runs
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 15 > run_logs/fake.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 25 > run_logs/fake2.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 --syntheticnoise --sigma 50 > run_logs/fake3.log 2>&1 &
+
 """
 
 
@@ -75,6 +105,10 @@ if __name__=="__main__":
     parser.add_argument("--splitseed", type=int, default=0)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--depth", type=int, default=7)
+    parser.add_argument("--batchsize", type=int, default=64)
+    parser.add_argument("--syntheticnoise", action="store_true")
+    parser.add_argument("--sigma", type=int, default=0)
+
     parser.add_argument("--datasetdir", type=str)
     # parser.add_argument("")
     args = parser.parse_args()
@@ -97,7 +131,16 @@ if __name__=="__main__":
             logging.StreamHandler(sys.stdout), 
         ],
     )
+
+    # turn on or off synthetic noise
+    if args.syntheticnoise:
+        is_synthetic_noise=True
+        noise_sigma=args.sigma
+    else:
+        is_synthetic_noise=False
+        noise_sigma=0
     
+    batch_size=args.batchsize
     dataset_dir = args.datasetdir
     metadata_filename = "metadata.csv"
 
@@ -165,18 +208,22 @@ if __name__=="__main__":
                 or set(train_instances) & set(val_instances)
                 or set(test_instances) & set(val_instances)), "Error in dataset split"
 
+    # jsjiajkahdkufghlskadfhlsahdlkasjdhadslkjhkasdj .255 != 255.
     scale = lambda x: x / 255.0
 
     logger.info("Split the datasets")
     logger.info("Loading the dataset. It may take a while...")
     start_dataset_loading = time.time()
+
     train_dataset = dataset.CroppedDataset(
         dataset_dir, 
         dataset_dir + "/" + metadata_filename, 
         transform= scale,
         target_transform= scale,
         instances=train_instances,
-        is_label_residual=False
+        is_label_residual=False,
+        synthetic_noise=is_synthetic_noise,
+        sigma=noise_sigma
     )
 
     test_dataset = dataset.CroppedDataset(
@@ -185,24 +232,27 @@ if __name__=="__main__":
         transform= scale,
         target_transform= scale,
         instances=test_instances,
-        is_label_residual=False
+        is_label_residual=False,
+        synthetic_noise=is_synthetic_noise,
+        sigma=noise_sigma
     )
 
     val_dataset = dataset.CroppedDataset(
         dataset_dir, 
         dataset_dir + "/" + metadata_filename, 
-        # jsjiajkahdkufghlskadfhlsahdlkasjdhadslkjhkasdj .255 != 255.
         transform= scale,
         target_transform= scale,
         instances=val_instances,
-        is_label_residual=False
+        is_label_residual=False,
+        synthetic_noise=is_synthetic_noise,
+        sigma=noise_sigma
     )
     logger.info(f"Loading the dataset took {time.time() - start_dataset_loading} seconds. Surely gains are worth it")
 
 
-    train_dataloader = DataLoader(train_dataset, batch_size=64, shuffle=True, generator=torch_rng)
-    test_dataloader = DataLoader(test_dataset, batch_size=64, shuffle=False)
-    val_dataloader = DataLoader(val_dataset, batch_size=64, shuffle=False)
+    train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, generator=torch_rng)
+    test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
+    val_dataloader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
     logger.info("Loaded the datasets")
     """
     We initialize the weights by the method in [34] and use SGD with
@@ -238,7 +288,7 @@ if __name__=="__main__":
         logger=logger,
     )
     end = datetime.now()
-    logger.info(f"Training ended after {(end-start).total_seconds() / 60} (was ~35 minutes pre dataset caching)")
+    logger.info(f"Training ended after {(end-start).total_seconds() / 60} minutes (was ~35 minutes pre dataset caching)")
 
     test_pair_ids = test_dataset.metadata['pair_id'].unique().tolist()
     val_pair_ids = val_dataset.metadata['pair_id'].unique().tolist()
@@ -249,14 +299,19 @@ if __name__=="__main__":
         "run_dir":run_dir,
         "start_time": start.strftime(DATE_FORMAT),
         "end_time": end.strftime(DATE_FORMAT),
+        
+        "synthetic_noise":is_synthetic_noise,
+        "noise_sigma":noise_sigma,
 
         "best_psnr":best_psnr,
         "best_epoch":best_epoch,
         "epochs":NUM_EPOCHS,
+        "batch_size":batch_size,
 
         "lr":lr,
         "depth":args.depth,
         "seed":args.seed,
+        "data_split_seed":args.splitseed,
 
         "run_psnr":run_psnr,
         "train_loss": train_loss,
