@@ -39,6 +39,36 @@ export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synth
 # different split seed on best config
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Different split seed" --seed 0 --splitseed 42 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run17.log 2>&1 &
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Different split seed" --seed 0 --splitseed 67 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run18.log 2>&1 &
+
+# ------------------------------------------------------------------
+# all runs above it are invalidated 
+
+# rerun some configs because we had potential leakages. Also splitseed and seed were same in implementation . 
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Split by scene instead of instance" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run19.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Split by scene instead of instance" --seed 0 --splitseed 0 --lr 0.01 --depth 10 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run20.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Split by scene instead of instance" --seed 0 --splitseed 0 --lr 0.01 --depth 15 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run21.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Split by scene instead of instance" --seed 0 --splitseed 0 --lr 0.01 --depth 17 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run22.log 2>&1 &
+
+# seed tests
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat top 3 configs with different seeds" --seed 42 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run23.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat top 3 configs with different seeds" --seed 67 --splitseed 0 --lr 0.01 --depth 5 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run24.log 2>&1 &
+
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat top 3 configs with different seeds" --seed 42 --splitseed 0 --lr 0.01 --depth 10 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run25.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat top 3 configs with different seeds" --seed 67 --splitseed 0 --lr 0.01 --depth 10 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run26.log 2>&1 &
+
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat top 3 configs with different seeds" --seed 42 --splitseed 0 --lr 0.01 --depth 3 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run27.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Repeat top 3 configs with different seeds" --seed 67 --splitseed 0 --lr 0.01 --depth 3 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/run28.log 2>&1 &
+
+
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 0 --splitseed 0 --lr 0.01 --depth 3 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake4.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 0 --splitseed 0 --lr 0.01 --depth 5 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake5.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 0 --splitseed 0 --lr 0.01 --depth 10 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake6.log 2>&1 &
+
+# repeat of depth 3 and 5 because their initial best_psnr was +-1 of each other (30.45 vs 29.49)
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 42 --splitseed 0 --lr 0.01 --depth 3 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake7.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 67 --splitseed 0 --lr 0.01 --depth 3 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake8.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 42 --splitseed 0 --lr 0.01 --depth 5 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake9.log 2>&1 &
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 67 --splitseed 0 --lr 0.01 --depth 5 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake10.log 2>&1 &
 """
 
 
@@ -64,7 +94,7 @@ from src.project import (
 )
 
 
-TRAINING_RECORDS_PATH = "training_records.jsonl"
+TRAINING_RECORDS_PATH = "training_valid_records.jsonl"
 TESTING_RECORDS_PATH = "testing_records.jsonl"
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
@@ -142,10 +172,8 @@ if __name__=="__main__":
     # turn on or off synthetic noise
     if args.syntheticnoise:
         is_synthetic_noise=True
-        noise_sigma=args.sigma
     else:
         is_synthetic_noise=False
-        noise_sigma=0
     
     batch_size=args.batchsize
     dataset_dir = args.datasetdir
@@ -202,16 +230,16 @@ if __name__=="__main__":
 
     scenes = split_rng.permutation(scenes)
     # randomize instances
-    instances = split_rng.permutation(instances)
+    # instances = split_rng.permutation(instances)
 
     train_portion, test_portion, val_portion = 0.70, 0.15, 0.15
 
-    train_idx = int(len(scenes) * train_portion)
-    test_idx = int(train_idx + len(scenes) * test_portion)
+    train_idx = int(len(scenes) * train_portion) # 7
+    test_idx = int(train_idx + len(scenes) * test_portion) # 8
 
-    train_instances = scenes[:train_idx]
-    test_instances = scenes[train_idx:test_idx]
-    val_instances = scenes[test_idx:]
+    train_instances = scenes[:train_idx] # 0:7 (0,1,2,3,4,5,6)
+    test_instances = scenes[train_idx:test_idx] #7:8 (7)
+    val_instances = scenes[test_idx:] #8: (8, 9) val has more which is okay
 
     assert not (set(train_instances) & set(test_instances)
                 or set(train_instances) & set(val_instances)
@@ -231,8 +259,7 @@ if __name__=="__main__":
         target_transform= scale,
         instances=train_instances,
         is_label_residual=False,
-        synthetic_noise=is_synthetic_noise,
-        sigma=noise_sigma
+        synthetic_noise=is_synthetic_noise
     )
 
     test_dataset = dataset.CroppedDataset(
@@ -242,8 +269,7 @@ if __name__=="__main__":
         target_transform= scale,
         instances=test_instances,
         is_label_residual=False,
-        synthetic_noise=is_synthetic_noise,
-        sigma=noise_sigma
+        synthetic_noise=is_synthetic_noise
     )
 
     val_dataset = dataset.CroppedDataset(
@@ -253,8 +279,7 @@ if __name__=="__main__":
         target_transform= scale,
         instances=val_instances,
         is_label_residual=False,
-        synthetic_noise=is_synthetic_noise,
-        sigma=noise_sigma
+        synthetic_noise=is_synthetic_noise
     )
     logger.info(f"Loading the dataset took {time.time() - start_dataset_loading} seconds. Surely gains are worth it")
 
@@ -299,9 +324,9 @@ if __name__=="__main__":
     end = datetime.now()
     logger.info(f"Training ended after {(end-start).total_seconds() / 60} minutes (was ~35 minutes pre dataset caching)")
 
-    test_pair_ids = test_dataset.metadata['pair_id'].unique().tolist()
-    val_pair_ids = val_dataset.metadata['pair_id'].unique().tolist()
-
+    test_pair_ids = test_dataset.metadata['instance_id'].str.split("_", n=2).str[1].unique().tolist()
+    val_pair_ids = val_dataset.metadata['instance_id'].str.split("_", n=2).str[1].unique().tolist()
+    
     record = {
         "run_name":args.runname,
         "id":run_id,
@@ -310,7 +335,6 @@ if __name__=="__main__":
         "end_time": end.strftime(DATE_FORMAT),
         
         "synthetic_noise":is_synthetic_noise,
-        "noise_sigma":noise_sigma,
 
         "best_psnr":best_psnr,
         "best_epoch":best_epoch,

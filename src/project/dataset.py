@@ -16,8 +16,7 @@ class CroppedDataset(Dataset):
             transform=None,
             target_transform=None,
             patches_per_image=128,
-            synthetic_noise=False,
-            sigma=0
+            synthetic_noise=False
         ):
         """
         Parameters:
@@ -32,7 +31,7 @@ class CroppedDataset(Dataset):
         self.dataset_dir = Path(dataset_dir)
         metadata = pd.read_csv(metadata_path, index_col=0)
         # reset index so .loc works in __getitem__
-        metadata = metadata[metadata['instance_id'].str.split("_").apply(lambda x: x[1]).isin(instances)]
+        metadata = metadata[metadata['instance_id'].str.split("_", n=2).str[1].isin(instances)]
         # metadata = metadata[metadata['instance_id'].isin(instances)]
         # TEMP: limit metadata to 128 patches per image
         metadata = (
@@ -70,7 +69,9 @@ class CroppedDataset(Dataset):
             # so synthetic noise runs need more memory
             rng = rng_state.get_split_rng()
             self.clean_images = self.clean_images.astype(np.float32)
-            self.noisy_images = self.clean_images + rng.normal(0.0, sigma, self.clean_images.shape).astype(np.float32) # memory intensive step
+            sigmas = rng.choice([15, 25, 50], size=self.clean_images.shape[0])
+            # different sigma for each image (blind noise setting)
+            self.noisy_images = self.clean_images + rng.standard_normal(self.clean_images.shape, dtype=np.float32) * sigmas[:, None, None, None] # memory intensive step
             self.noisy_images = np.clip(self.noisy_images, 0.0, 255.0) # added gaussian noise can increase pixel intensities to above 255
 
         self.is_label_residual = is_label_residual
