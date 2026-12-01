@@ -145,6 +145,7 @@ if __name__=="__main__":
     parser.add_argument("--batchsize", type=int, default=64)
     parser.add_argument("--syntheticnoise", action="store_true")
     parser.add_argument("--sigma", type=int, default=0)
+    parser.add_argument("--numepochs", type=int, default=50)
 
     parser.add_argument("--datasetdir", type=str)
     # parser.add_argument("")
@@ -297,7 +298,7 @@ if __name__=="__main__":
     """
     lr = args.lr
 
-    NUM_EPOCHS = 50
+    NUM_EPOCHS = args.numepochs
     OPTIMIZER_NAME = "sgd"
     WEIGHT_DECAY = 1e-4
     MOMENTUM = 0.9

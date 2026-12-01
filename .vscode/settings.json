@@ -1,13 +1,13 @@
 {
-    "files.exclude": {
-        "**/temp": true
-    },
-    "files.watcherExclude": {
-        "**/temp/**": true
-    },
-    "search.exclude": {
-        "**/temp": true
-    },
+    // "files.exclude": {
+    //     "**/temp": true
+    // },
+    // "files.watcherExclude": {
+    //     "**/temp/**": true
+    // },
+    // "search.exclude": {
+    //     "**/temp": true
+    // },
     "python.analysis.exclude": [
         "**/temp",
         "**/node_modules",
