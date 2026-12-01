@@ -140,12 +140,14 @@ if __name__=="__main__":
     parser.add_argument("--runname", type=str)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--splitseed", type=int, default=0)
-    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--depth", type=int, default=7)
     parser.add_argument("--batchsize", type=int, default=64)
     parser.add_argument("--syntheticnoise", action="store_true")
     parser.add_argument("--sigma", type=int, default=0)
-    parser.add_argument("--numepochs", type=int, default=50)
+    parser.add_argument("--numepochs", type=int, default=50) # lr /10 at 60% and 80% of this
+    parser.add_argument("--optimizer", type=str, default="adam") # adam|sgd
+    parser.add_argument("--patchesperimage", type=int, default=1024) # training set only, val/test stay at 128
 
     parser.add_argument("--datasetdir", type=str)
     # parser.add_argument("")
@@ -260,7 +262,9 @@ if __name__=="__main__":
         target_transform= scale,
         instances=train_instances,
         is_label_residual=False,
-        synthetic_noise=is_synthetic_noise
+        synthetic_noise=is_synthetic_noise,
+        patches_per_image=args.patchesperimage,
+        train=True # augmentation + fresh synthetic noise
     )
 
     test_dataset = dataset.CroppedDataset(
@@ -299,7 +303,7 @@ if __name__=="__main__":
     lr = args.lr
 
     NUM_EPOCHS = args.numepochs
-    OPTIMIZER_NAME = "sgd"
+    OPTIMIZER_NAME = args.optimizer
     WEIGHT_DECAY = 1e-4
     MOMENTUM = 0.9
     CRITERION = torch.nn.MSELoss()
@@ -339,8 +343,11 @@ if __name__=="__main__":
 
         "best_psnr":best_psnr,
         "best_epoch":best_epoch,
-        "epochs":NUM_EPOCHS,
+        "epochs":len(run_psnr), # epochs actually run (early stopping)
+        "max_epochs":NUM_EPOCHS,
         "batch_size":batch_size,
+        "optimizer":OPTIMIZER_NAME,
+        "patches_per_image":args.patchesperimage,
 
         "lr":lr,
         "depth":args.depth,

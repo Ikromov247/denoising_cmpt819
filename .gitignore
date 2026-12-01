@@ -14,3 +14,5 @@ weights/
 *.log
 weights_old/
 temp/
+results/
+trials/

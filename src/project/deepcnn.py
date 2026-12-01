@@ -69,7 +69,8 @@ def train_dncnn(
         lr:float, 
         weight_decay:float, 
         momentum:float,
-        logger
+        logger,
+        early_stop_patience=None
     ):
     """
     Parameters:
@@ -94,6 +95,9 @@ def train_dncnn(
         Prevent overfitting by setting this value.
     momentum:float
         Hyperparameter to be used with SGD optimizer. Speeds up learning and avoids noisy updates
+    early_stop_patience:int|None
+        Stop training after this many epochs without val PSNR improvement (None = always run num_epochs).
+        The learning rate follows a fixed schedule: divided by 10 at 60% and again at 80% of num_epochs.
     
     Returns:
     -------------------
@@ -111,7 +115,9 @@ def train_dncnn(
     else:
         raise NameError(f"Optimizer {optimizer_name} is not supported")
 
-    # scheduler = ExponentialLR(optimizer, gamma=weight_decay)
+    # fixed step schedule (plateau-based decay reacted to noisy val PSNR and cut the lr far too early)
+    milestones = [int(0.6 * num_epochs), int(0.8 * num_epochs)]
+    scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, milestones=milestones, gamma=0.1)
 
     train_loss = [0.0]*num_epochs
     val_loss = [0.0]*num_epochs
@@ -143,7 +149,6 @@ def train_dncnn(
             train_epoch_loss.append(float(loss.detach().cpu().numpy()))
             del noisy, gt
         
-        # scheduler.step()
         train_loss[epoch] = sum(train_epoch_loss) / len(train_epoch_loss)
         logger.info(f"Training epoch finished with loss {train_loss[epoch]}")
         
@@ -184,8 +189,18 @@ def train_dncnn(
                 best_psnr = run_psnr[epoch]
                 best_epoch = epoch
                 torch.save(checkpoint, f"{run_dir}/best_checkpoint.pth")
+
+            scheduler.step()
+            logger.info(f"Learning rate is now {optimizer.param_groups[0]['lr']:.2e}")
+
+        if early_stop_patience is not None and epoch - best_epoch >= early_stop_patience:
+            logger.info(f"No val PSNR improvement for {early_stop_patience} epochs, stopping at epoch {epoch+1}")
+            break
             
         # end epoch
     
     # end training
-    return model, train_loss, val_loss, run_psnr, best_psnr, best_epoch
+    # return the best-val model, not the last one
+    model.load_state_dict(torch.load(f"{run_dir}/best_checkpoint.pth", weights_only=True)["model_state_dict"])
+    n = epoch + 1 # epochs actually run (less than num_epochs if stopped early)
+    return model, train_loss[:n], val_loss[:n], run_psnr[:n], best_psnr, best_epoch
