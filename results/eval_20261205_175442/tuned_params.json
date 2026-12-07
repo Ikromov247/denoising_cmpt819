@@ -1,0 +1,46 @@
+{
+  "Mean|real": {
+    "k": 9
+  },
+  "Bilateral|real": {
+    "d": 17,
+    "sigma_color": 50,
+    "sigma_space": 5
+  },
+  "BM3D|real": {
+    "sigma": 30
+  },
+  "Mean|15": {
+    "k": 9
+  },
+  "Bilateral|15": {
+    "d": 13,
+    "sigma_color": 150,
+    "sigma_space": 3
+  },
+  "BM3D|15": {
+    "sigma": 15
+  },
+  "Mean|25": {
+    "k": 11
+  },
+  "Bilateral|25": {
+    "d": 25,
+    "sigma_color": 300,
+    "sigma_space": 3
+  },
+  "BM3D|25": {
+    "sigma": 25
+  },
+  "Mean|50": {
+    "k": 13
+  },
+  "Bilateral|50": {
+    "d": 21,
+    "sigma_color": 500,
+    "sigma_space": 5
+  },
+  "BM3D|50": {
+    "sigma": 50
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "synthrun": "357c67c2-4c91-4e0d-bf3a-c39f8357c13a",
+  "realrun": "aa3cd70f-b1f1-4627-9f63-ab09c1b0d9ad",
+  "crop": 256,
+  "cropsperimage": 4,
+  "valcropsperimage": 2,
+  "seed": 0,
+  "workers": 16,
+  "quick": false,
+  "test_scenes": [
+    "001"
+  ],
+  "val_scenes": [
+    "002",
+    "009"
+  ],
+  "n_test_images": 36,
+  "n_val_images": 32
+}

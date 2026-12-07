@@ -9,10 +9,14 @@ wheels/
 # Virtual environments
 .venv
 
+weights/*
+!weights/357c67c2-4c91-4e0d-bf3a-c39f8357c13a
+!weights/aa3cd70f-b1f1-4627-9f63-ab09c1b0d9ad
+results/*
+!results/eval_20261205_175442
+
 dataset/
-weights/
 *.log
 weights_old/
 temp/
-results/
 trials/

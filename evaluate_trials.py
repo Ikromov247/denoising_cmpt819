@@ -267,11 +267,11 @@ def main():
     view = lambda conds: (summary[summary.condition.isin([str(c) for c in conds])]
                           .assign(method=lambda d: pd.Categorical(d.method, order)).sort_values(["condition", "method"]))
 
-    print("\n=== Trial 1: Gaussian noise, all methods ===")
+    print("Trial 1: Gaussian noise, all methods ")
     print(fmt(view([15, 25, 50])))
-    print("\n=== Trial 2: real noise, all methods ===")
+    print("Trial 2: real noise, all methods ")
     print(fmt(view(["real"])))
-    print("\n=== Trial 4: DnCNN real vs synthetic training ===")
+    print("Trial 4: DnCNN real vs synthetic training ")
     t4 = view(CONDITIONS)
     print(fmt(t4[t4.method.isin(list(DNCNN))]))
     print(fmt(stats[(stats.method_a == "DnCNN (synthetic)") & (stats.method_b == "DnCNN (real)")]
