@@ -6,8 +6,9 @@ Trial 2: real SIDD noise                   -> mean PSNR +- std, mean SSIM +- std
 Trial 3: speed                             -> milliseconds per 256x256 crop
 
 Classical parameters are loaded from the best run (tuned on the validation set) 
-Uses 1 random crop per test image by default to save time.
---cropsperimage 4 reproduces the full evaluation.
+Test images: the 256x256 crops in demo_data/
+Uses 1 crop per test image by default to save time.
+--cropsperimage 4 reproduces the full evaluation exactly (same crops, same noise).
 
 The DnCNN model weights are pretrained with best hyperparameters (tuned on the validation set)
 
@@ -23,12 +24,23 @@ import time
 from multiprocessing import Pool
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import skimage.io as skio
 import torch
 
 from evaluate_trials import (CLASSICAL, CONDITIONS, DNCNN, _classical_task, load_dncnn, load_record,
-                             make_noisy, pairs_in_scenes, psnr, run_classical, run_dncnn, sample_crops, ssim,
-                             to_scenes)
+                             make_noisy, psnr, run_classical, run_dncnn, ssim)
+
+
+def load_demo_crops(data_dir, crops_per_image, n_images=None):
+    """crops saved by make_demo_data.py -> same list of dicts as evaluate_trials.sample_crops"""
+    data_dir = Path(data_dir)
+    index = json.loads((data_dir / "crops.json").read_text())["crops"]
+    pairs = sorted({c["pair_id"] for c in index})[:n_images]
+    read = lambda c, key: skio.imread(data_dir / c["pair_id"] / f"crop{c['crop']}_{key}.png").astype(np.float32) / 255.0
+    return [dict(c, gt=read(c, "gt"), real=read(c, "real"))
+            for c in index if c["pair_id"] in pairs and c["crop"] < crops_per_image], pairs
 
 
 def time_ms(fn, reps, sync=False, warmup=True):
@@ -47,9 +59,9 @@ def main():
     parser.add_argument("--realrun", default="aa3cd70f-b1f1-4627-9f63-ab09c1b0d9ad")
     parser.add_argument("--params", default="results/eval_20261205_175442/tuned_params.json",
                         help="tuned classical parameters from evaluate_trials.py")
-    parser.add_argument("--cropsperimage", type=int, default=1)
-    parser.add_argument("--crop", type=int, default=256)
-    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--data", default="demo_data", help="test crops made by make_demo_data.py")
+    parser.add_argument("--cropsperimage", type=int, default=1, choices=[1, 2, 3, 4])
+    parser.add_argument("--seed", type=int, default=0, help="synthetic noise")
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--images", type=int, default=None, help="only use the first N test images (faster demo on a busy machine)")
     args = parser.parse_args()
@@ -58,9 +70,8 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     best = json.loads(Path(args.params).read_text())
     records = {name: load_record(getattr(args, key)) for name, key in DNCNN.items()}
-    test_pairs = pairs_in_scenes(to_scenes(records["DnCNN (real)"]["test_pairs"]))[:args.images]
-
-    crops = sample_crops(test_pairs, args.cropsperimage, args.crop, seed=args.seed)
+    crops, test_pairs = load_demo_crops(args.data, args.cropsperimage, args.images)
+    args.crop = crops[0]["gt"].shape[0]
     noisy = make_noisy(crops, args.seed)
     print(f"loaded in {time.time() - t_start:.0f}s")
     print(f"{len(test_pairs)} test images, {len(crops)} crops of {args.crop}x{args.crop} | device {device}")
