@@ -1,0 +1,247 @@
+\documentclass[11pt]{fancydoc}
+
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{array}
+
+\graphicspath{{figures/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction and Objectives}
+
+My work's objective is to compare performance of classical methods and modern deep learning methods in the context of denoising color images. This objective was inspired by the structure of the CMPT819 course, going from simple, intuitive methods to more complex but effective ones. The underlying question behind this project is ``Modern methods perform better but how better do they have to be to justify their lack of interpretability?''.
+
+Also, many image denoising methods in literature are tested on specific Additive White Gaussian Noise (AWGN) ($\sigma=15, 25, 50$), whereas real-world noise does not necessarily follow a single Gaussian distribution. I wanted to find out if good performance on datasets with synthetic noise translates to equal performance on real noise.
+
+The limitation of my work is in the choice of my dataset and CNN architecture. My dataset is comparatively small which complicated the CNN training process. The CNN architecture, DnCNN, is relatively simple and not state of the art. Thus, the results shown by DnCNN are not necessarily representative of the deep learning methods but rather a consequence of the project setting. Nevertheless, I think there is value in comparing classical and deep learning methods, as it shows their relative strengths and weaknesses.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Details of Algorithms and your Implementation}
+
+My project tests 4 denoising methods---3 classical and 1 neural network. The three classical methods are Mean filtering, Bilateral filtering, Block-Match 3D. The neural network is a CNN-based Denoising CNN model introduced in 2017.
+
+In this project, I assume image noise is AWGN, which follows a Gaussian distribution. Formally, it is
+\[
+  y = x + n
+\]
+Where $y$ is the noisy image, $x$ is the clean image that we want to reconstruct, and $n$ is the noise.
+
+AWGN ($n$) is assumed to follow Gaussian distribution with a mean of 0. Following this property, we can conclude that taking the mean of $n$ will set its value to 0. Thus,
+$\mathrm{mean}(y) = \mathrm{mean}(x) + \mathrm{mean}(n) \rightarrow \mathrm{mean}(y) = \mathrm{mean}(x) + 0$. The problem with this approach is that taking mean over all $x$ pixels will dilute the original value such that $\mathrm{mean}(x) \neq x$. To keep the original value of $x$, we have to introduce the constraint that $\mathrm{mean}(x) \sim x$. This means, we need to reduce the variance of values of $x$ that we are taking mean over. To satisfy this constraint, we could apply several mean filters over the image, where each filter is applied over similar values of $x$.
+
+This approach is at the crux of the three classical methods.
+\begin{enumerate}
+  \item Mean filtering applies a mean filter over all pixels in a neighborhood of size $k \times k$. This approach assumes pixels in one neighborhood are similar, which works well for plain backgrounds but fails for detailed objects and boundaries.
+  \item Bilateral filtering addresses the limitation of mean filtering by averaging over pixels based on their intensity and distance. Closer and more similar pixels get higher weight than farther and dissimilar pixels.
+  \item Block Matching and 3D filtering groups patches of pixels based on their similarity, stacks them into a 3D block and applies transformation on these 3D blocks. It assumes a known level of noise for each image since image noise levels can be estimated.
+\end{enumerate}
+
+The deep learning algorithm I picked is Denoising CNN (DnCNN) because it has a simple architecture and is used as a baseline in literature. It has three types of layers:
+\begin{enumerate}
+  \item Convolution layer with Relu activation (input)
+  \item Convolution layer with Batch Normalization and Relu activation
+  \item Convolution layer (output)
+\end{enumerate}
+
+I use MSE as a loss function, and Adam as an optimizer following the choices in the paper. I also set the feature map size to 64 across the layers. These choices are made in the paper, and I adopt them to limit the scope of the project.
+
+I use Python (the latest version 3.14) to implement the project. This is because python has libraries which implement the necessary deep learning and machine learning algorithms (scikit-learn, pytorch).
+
+All the methods I used were tuned on a validation set to find the best hyperparameters for the given dataset. I conducted a grid search over a list of plausible hyperparameters and selected the values with the highest average PSNR value over 3 seeds.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Experiments and Performance Evaluation Methods}
+
+I used Smartphone Image Denoising Dataset (SIDD) which has 10 unique scenes taken by 5 different smartphones with 15 different ISO levels (which control brightness and exposure). The terminology for images in this dataset is slightly confusing: a scene is a unique image, whereas an instance is a version of a scene with different lighting, ISO and smartphone camera. Thus, each scene has around 10 instances. There are 115 instances in total.
+
+The main advantage of this dataset is that it contains images with real noise and their accompanying clean versions. Even though the number of images seems small, during training they are divided into non-overlapping patches of $40 \times 40$, which increases the dataset's effective size by orders of magnitude. I limit the number of patches to 1024 per instance for training and 128 patches per instance for testing/validation, since the small patch size yields millions of patches.
+
+I performed 3 trials:
+\begin{enumerate}
+  \item All methods tested on SIDD's ground truth images with Gaussian noise added ($\sigma=15, 25, 50$). This trial shows the baseline performance of my methods.
+  \item All methods tested on SIDD's test set with real noise. This measures how well my methods perform on real noise.
+  \item Rank all algorithms based on the number of trainable/tunable parameters and show their speed on test data.
+\end{enumerate}
+
+I use two metrics to evaluate all methods:
+\begin{enumerate}
+  \item PSNR---peak signal-to-noise ratio measures the ratio between largest possible intensity for the image and Mean Squared Error between clean and denoised image. Larger values indicate better performance.
+  \item SSIM---Structural similarity index measures similarity between image patches in a clean and denoised image. Its highest value is 1, indicating perfect denoising.
+\end{enumerate}
+They are standard metrics used in denoising projects.
+
+I divide the dataset into 3 sets:
+\begin{itemize}[label=-]
+  \item Training set (70\% of the original 10 images, 165,000 patches): used to train the DnCNN model
+  \item Validation set (20\% of the original 10 images, 4096 patches): used to select the best hyperparameter values for all methods, in order to avoid the test leak. I select the best hyperparameters based on their PSNR value in the validation set.
+  \item Test set (10\% of the original 10 images, 144 patches in total): for the final evaluation and comparison of methods.
+\end{itemize}
+
+Each method needs user-supplied hyperparameters which I tuned on the validation set images. I divided the validation set into $256 \times 256$ patches, and selected 128 patches per image. I then ran evaluations on images with real noise and images with added synthetic noise ($\sigma = 15, 25, 50$). For each noise type/level, I chose the best hyperparameters based on PSNR value.
+\begin{enumerate}
+  \item Mean filter: $k$, neighborhood size. Usually, larger values are effective against high noise levels but lead to too much blurring. Smaller values preserve details but can be ineffective at removing high levels of noise. My evaluation supports this:
+
+  \begin{center}
+  \begin{tabular}{|l|l|l|}
+    \hline
+    Noise level/type & Best $k$ (neighborhood size) & Val PSNR (dB) \\
+    \hline
+    Real          & 9  & 37.53 \\
+    \hline
+    $\sigma=15$   & 9  & 38.40 \\
+    \hline
+    $\sigma=25$   & 11 & 34.95 \\
+    \hline
+    $\sigma=50$   & 13 & 28.71 \\
+    \hline
+  \end{tabular}
+  \end{center}
+
+  \item Bilateral filtering: $d$ (window size), $\sigma_{\mathrm{space}}$ controls impact of distance, $\sigma_{\mathrm{color}}$ controls impact of color similarity.
+
+  \begin{center}
+  \begin{tabular}{|l|l|l|l|l|}
+    \hline
+    Noise level/type & $d$ & $\sigma_{\mathrm{color}}$ & $\sigma_{\mathrm{space}}$ & Val PSNR (dB) \\
+    \hline
+    Real          & 17 & 50  & 5 & 38.39 \\
+    \hline
+    $\sigma=15$   & 13 & 150 & 3 & 39.04 \\
+    \hline
+    $\sigma=25$   & 25 & 300 & 3 & 35.37 \\
+    \hline
+    $\sigma=50$   & 21 & 500 & 5 & 29.02 \\
+    \hline
+  \end{tabular}
+  \end{center}
+
+  \item BM3D: $\sigma$, estimated noise value. In settings with synthetic noise, I supply the level of synthetic noise (15, 25, 50), which essentially gives BM3D an advantage. In the setting with real noise, I ran an evaluation on the validation set and got a sigma value of 30, with PSNR of 39.91 dB.
+  \item DnCNN: the model's main hyperparameters are learning rate and depth. I did a grid search over plausible values for these parameters and picked a learning rate of 0.01 and depth of 3 for the real noise, and a learning rate of 0.01 and depth of 17 for synthetic noise.
+
+  \begin{center}
+  \begin{tabular}{|l|l|l|l|}
+    \hline
+    Noise level/type & Learning rate & Depth & Val PSNR (dB) \\
+    \hline
+    Real          & 0.01 & 3  & $39.18 \pm 0.03$ \\
+    \hline
+    $\sigma=15$   & 0.01 & 17 & $36.81 \pm 0.74$ \\
+    \hline
+    $\sigma=25$   & 0.01 & 17 & $36.81 \pm 0.74$ \\
+    \hline
+    $\sigma=50$   & 0.01 & 17 & $36.81 \pm 0.74$ \\
+    \hline
+  \end{tabular}
+  \end{center}
+\end{enumerate}
+
+I tested the hyperparameter performance using three seeds (0, 42, 67) which control the weight initialization. There is a different seed parameter that controls data splitting and synthetic noise generation. It stays constant in these evaluations. As a result, all methods see the same set of images with the same noise values to make their results comparable.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Results and Discussion}
+
+\subsection*{Trial 1: Performance on synthetic noise}
+In this trial, I tested the performance of all methods on images with synthetic noise ($\sigma=15, 25, 50$) on 36 images (instances) divided into 144 patches.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{trial1_synthetic.png}
+\end{figure}
+
+Based on mean PSNR and SSIM, BM3D outperforms other methods on synthetic noise on noise levels of 15 and 25. The DnCNN model trained on synthetic noise performed second best, followed by bilateral and mean filtering. There is still overlap between the methods on some test images which I think is because some images are more difficult to denoise.
+
+For noise level of $\sigma=50$, DnCNN trained on synthetic noise is slightly better than BM3D and other methods, though still with a significant overlap.
+
+One interesting result is the performance of DnCNN trained on real noise---it performs worse than all methods, and sits at around 5-8 PSNR points above the no-denoising baseline. I do not know how to interpret this result.
+
+\subsection*{Trial 2: Performance on images with real noise}
+This trial tested the performance of all methods on images with real noise from smartphone cameras.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{trial2_real.png}
+\end{figure}
+
+Based on mean PSNR, DnCNN trained on real noise and BM3D performed similarly. The performance levels are much more spread out in this trial, because real noise levels do not follow a fixed Gaussian distribution. Thus, a model tuned on one noise level shows significantly varied performance in a real noise setting.
+
+\subsection*{Trial 3: speed}
+Measure speed of inference on the test set, in milliseconds.
+
+\begin{center}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.18\textwidth}|>{\raggedright\arraybackslash}p{0.18\textwidth}|}
+  \hline
+  Method & Params & Speed (on CPU) & Speed (on GPU) \\
+  \hline
+  Mean filtering          & 1 & 0.4 & - \\
+  \hline
+  Bilateral filtering     & 3 & 28 & - \\
+  \hline
+  BM3D                    & 0-1 (estimated noise level for real noise dataset) & 2900 & - \\
+  \hline
+  DnCNN (real noise)      & 2 + 114,000 & 630 & 0.44 \\
+  \hline
+  DnCNN (synthetic noise) & 2 + 632,000 & 3000 & 2.1 \\
+  \hline
+\end{tabular}
+\end{center}
+
+Mean and Bilateral filtering methods are the fastest here. A surprising result is that DnCNN of depth 3 is faster than BM3D, and DnCNN of depth 17 is slightly slower than BM3D. On GPU, DnCNN models are even faster.
+
+\subsection*{Limitations:}
+I think I limited myself with the choice of the dataset---SIDD has a low number of unique images, which does not have enough variety to meaningfully train a CNN model with many parameters. Even though I had over 100,000 patches, having only 10 unique images probably led to undertraining.
+
+In the future, I would choose a larger dataset with more unique images, and only use SIDD for assessing model performance on real noise.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion}
+
+In this project, I found that despite being trained on a small dataset with a shallow architecture, DnCNN has comparable performance to the best classical method. Besides, DnCNN is much faster during inference, and can be sped up even more on GPU. If the training dataset is large with enough variety, DnCNN is likely to perform better---since even an undertrained model performed comparably to BM3D.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Acknowledgements:}
+
+None
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{List of References}
+
+\begin{enumerate}
+  \item Dabov, K., Foi, A., Katkovnik, V., \& Egiazarian, K. (2006). Image denoising with block-matching and 3D filtering. In Proceedings of SPIE, the International Society for Optical Engineering/Proceedings of SPIE (Vol. 6064, p. 606414). \url{https://doi.org/10.1117/12.643267}
+  \item Gonzalez, R. C., \& Woods, R. E. (2018). Digital Image Processing, Global Edition. Pearson UK.
+  \item Eraiman, M. (2026). Image De-noising,
+  \item Abdelhamed, A., Lin, S., \& Brown, M. S. (2018, June). A high-quality denoising dataset for smartphone cameras. In 2018 IEEE/CVF Conference on Computer Vision and Pattern Recognition (pp. 1692-1700). IEEE.
+  \item Ilesanmi, A. E., \& Ilesanmi, T. O. (2021). Methods for image denoising using convolutional neural network: a review. Complex \& Intelligent Systems, 7(5), 2179--2198. \url{https://doi.org/10.1007/s40747-021-00428-4}
+\end{enumerate}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Appendix A: Individual contributions}
+
+This was a solo project due to the odd number of students in class.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Appendix B: User Manual (how do I run/use your software?)}
+
+I have written a \texttt{demo.py} script in my repo that runs the 3 trials on the test set. By default, it only takes one crop per image. On \textit{ada1}, it took 7 minutes to run (BM3D is the bottleneck).
+
+Before running, set up the environment with \texttt{uv} by running
+\begin{verbatim}
+uv sync
+\end{verbatim}
+This installs all dependencies in a single command, much faster than pip.
+
+Next, run
+\begin{verbatim}
+.venv/bin/python demo.py
+\end{verbatim}
+To start the demo. If you want a faster version of the demo, you can specify a parameter that picks the number of test images:
+\begin{verbatim}
+.venv/bin/python demo.py --images 18
+\end{verbatim}
+This runs the trials with half the test set, which took $\sim$4 minutes on \textit{ada1}. No parameters need to be provided.
+
+\end{document}
