@@ -12,12 +12,12 @@ import numpy as np
 from src.project import metrics
 
 class DnCNN(nn.Module):
-    def __init__(self, depth:int):
+    def __init__(self, feature_maps:int, depth:int):
         super().__init__()
 
         # conv + relu
         first_conv_layer = [
-            nn.Conv2d(3, 64, kernel_size=3, padding=1),
+            nn.Conv2d(3, feature_maps, kernel_size=3, padding=1),
             nn.ReLU(inplace=True)
         ]
         # for d in range(depth):
@@ -26,14 +26,14 @@ class DnCNN(nn.Module):
         for _ in range(depth):
             depth_layers.extend(
             [
-                nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1, bias=False),
-                nn.BatchNorm2d(num_features=64, affine=True),
+                nn.Conv2d(in_channels=feature_maps, out_channels=feature_maps, kernel_size=3, padding=1, bias=False),
+                nn.BatchNorm2d(num_features=feature_maps, affine=True),
                 nn.ReLU(inplace=True)
             ]
         )
         # final conv layer
         # conv
-        final_conv = [nn.Conv2d(64, 3, kernel_size=3, padding=1)]
+        final_conv = [nn.Conv2d(feature_maps, 3, kernel_size=3, padding=1)]
         # output (same dimension as input)
         self.model = nn.Sequential(
             *first_conv_layer,
@@ -126,7 +126,7 @@ def train_dncnn(
     best_psnr = -np.inf
     best_epoch = 0
 
-
+    epoch = 0
     for epoch in range(num_epochs):
         logger.info(f"Starting epoch {epoch+1} training")
         model.train()

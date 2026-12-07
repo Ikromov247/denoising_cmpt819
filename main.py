@@ -69,6 +69,8 @@ export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synth
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 67 --splitseed 0 --lr 0.01 --depth 3 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake8.log 2>&1 &
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 42 --splitseed 0 --lr 0.01 --depth 5 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake9.log 2>&1 &
 export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Synthetic noise on best" --seed 67 --splitseed 0 --lr 0.01 --depth 5 --syntheticnoise --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/fake10.log 2>&1 &
+
+export CUDA_VISIBLE_DEVICES=2 && nohup .venv/bin/python main.py --runname "Split by scene instead of instance" --seed 0 --splitseed 0 --lr 0.01 --depth 3 --featuremaps 256 --datasetdir /u2/users/piz693/SIDD-small/SRGB/train/cropped_40 > run_logs/runfmap256.log 2>&1 &
 """
 
 
@@ -148,6 +150,7 @@ if __name__=="__main__":
     parser.add_argument("--numepochs", type=int, default=50) # lr /10 at 60% and 80% of this
     parser.add_argument("--optimizer", type=str, default="adam") # adam|sgd
     parser.add_argument("--patchesperimage", type=int, default=1024) # training set only, val/test stay at 128
+    parser.add_argument("--featuremaps", type=int, default=64)
 
     parser.add_argument("--datasetdir", type=str)
     # parser.add_argument("")
@@ -301,14 +304,14 @@ if __name__=="__main__":
     for the 50 epochs.
     """
     lr = args.lr
-
+    feature_maps = args.featuremaps
     NUM_EPOCHS = args.numepochs
     OPTIMIZER_NAME = args.optimizer
     WEIGHT_DECAY = 1e-4
     MOMENTUM = 0.9
     CRITERION = torch.nn.MSELoss()
 
-    model = deepcnn.DnCNN(depth=args.depth)
+    model = deepcnn.DnCNN(feature_maps, depth=args.depth)
 
     start = datetime.now()
     
@@ -351,6 +354,7 @@ if __name__=="__main__":
 
         "lr":lr,
         "depth":args.depth,
+        "feature_maps":feature_maps,
         "seed":args.seed,
         "data_split_seed":args.splitseed,
 

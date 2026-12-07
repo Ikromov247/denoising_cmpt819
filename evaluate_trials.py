@@ -23,14 +23,12 @@ CLASSICAL = ["Mean", "Bilateral", "BM3D"]
 DNCNN = {"DnCNN (synthetic)": "synthrun", "DnCNN (real)": "realrun"}
 
 TUNING_GRIDS = {
-    "Mean": [dict(k=k) for k in (3, 5, 7, 9, 11)],
+    "Mean": [dict(k=k) for k in (3, 5, 7, 9, 11, 13, 15, 19, 23)],
     "Bilateral": [dict(d=d, sigma_color=sc, sigma_space=ss)
-                  for d, sc, ss in itertools.product((5, 9, 13), (10, 25, 50, 75, 100, 150), (3, 5, 10))],
+                  for d, sc, ss in itertools.product((5, 9, 13, 17, 21, 25), (10, 25, 50, 75, 100, 150, 200, 300, 500), (3, 5, 10, 15, 25))],
     "BM3D": [dict(sigma=s) for s in (2, 4, 6, 8, 10, 15, 20, 30, 40, 50)],  # only used for real noise
 }
 
-
-# ---------------------------------------------------------------- data
 
 def load_record(run_id):
     with open(RECORDS_PATH, encoding="utf-8") as f:
@@ -82,8 +80,6 @@ def make_noisy(crops, seed):
     return out
 
 
-# ---------------------------------------------------------------- methods
-
 def run_classical(method, params, noisy):
     """noisy: float [0,1] -> float [0,1]. Mean/bilateral work in [0,255] units so sigma_color matches pixel values."""
     if method == "BM3D":
@@ -119,7 +115,7 @@ def _classical_psnr_task(args):
 
 
 def load_dncnn(record, device):
-    model = deepcnn.DnCNN(record["depth"])
+    model = deepcnn.DnCNN(feature_maps=record.get("feature_maps", 64), depth=record["depth"])
     ckpt = torch.load(Path(record["run_dir"]) / "best_checkpoint.pth", map_location="cpu", weights_only=True)
     model.load_state_dict(ckpt["model_state_dict"])
     return model.to(device).eval()
@@ -132,9 +128,6 @@ def run_dncnn(model, noisy_list, device, batch=16):
         x = torch.from_numpy(np.stack(noisy_list[i:i + batch])).permute(0, 3, 1, 2).to(device)
         preds.extend(model(x).clamp(0, 1).permute(0, 2, 3, 1).cpu().numpy())
     return preds
-
-
-# ---------------------------------------------------------------- tuning
 
 def tune_classical(val_crops, val_noisy, pool):
     """best params per (method, condition) by mean val PSNR"""
@@ -152,8 +145,6 @@ def tune_classical(val_crops, val_noisy, pool):
             print(f"  [tune] {method:9s} | {str(cond):4s} | {grid[i]} -> val PSNR {scores[i]:.2f}")
     return best
 
-
-# ---------------------------------------------------------------- statistics
 
 def holm(pvals):
     """Holm-Bonferroni adjusted p-values"""
@@ -188,9 +179,6 @@ def pairwise_wilcoxon(per_image, methods, conditions):
             rows.extend(block)
     return pd.DataFrame(rows)
 
-
-# ---------------------------------------------------------------- main
-
 def main():
     parser = argparse.ArgumentParser("Evaluate all methods for trials 1, 2 and 4")
     parser.add_argument("--synthrun", type=str, required=True, help="run id of the DnCNN trained on synthetic noise")
@@ -219,7 +207,7 @@ def main():
         args.cropsperimage = args.valcropsperimage = 1
     print(f"test scenes {sorted(test_scenes)}: {len(test_pairs)} images | val scenes {sorted(val_scenes)}: {len(val_pairs)} images")
 
-    # --- crops + noise (val and test use different seeds)
+    # crops + noise (val and test use different seeds)
     t0 = time.time()
     val_crops = sample_crops(val_pairs, args.valcropsperimage, args.crop, seed=args.seed + 1000)
     test_crops = sample_crops(test_pairs, args.cropsperimage, args.crop, seed=args.seed)
@@ -228,14 +216,12 @@ def main():
 
     rows = []
     with Pool(args.workers) as pool:
-        # --- tune classical methods on val
         print("tuning classical methods on validation crops...")
         t0 = time.time()
         best = tune_classical(val_crops, val_noisy, pool)
         (out_dir / "tuned_params.json").write_text(json.dumps(best, indent=2))
         print(f"tuning took {time.time() - t0:.0f}s")
 
-        # --- classical methods on test
         for cond in CONDITIONS:
             for method in CLASSICAL:
                 t0 = time.time()
@@ -244,8 +230,6 @@ def main():
                 for c, (p, s) in zip(test_crops, pool.map(_classical_task, tasks, chunksize=4)):
                     rows.append(dict(pair_id=c["pair_id"], crop=c["crop"], condition=str(cond), method=method, psnr=p, ssim=s))
                 print(f"  {method:18s} | {str(cond):4s} | {time.time() - t0:.0f}s")
-
-    # --- DnCNNs on test
     for name, record in records.items():
         model = load_dncnn(record, device)
         for cond in CONDITIONS:
@@ -255,13 +239,11 @@ def main():
                                  psnr=psnr(pred, c["gt"]), ssim=ssim(pred, c["gt"])))
         print(f"  {name} (depth {record['depth']}) done")
 
-    # noisy input as a reference row
     for cond in CONDITIONS:
         for c, n in zip(test_crops, test_noisy[cond]):
             rows.append(dict(pair_id=c["pair_id"], crop=c["crop"], condition=str(cond), method="Noisy input",
                              psnr=psnr(n, c["gt"]), ssim=ssim(n, c["gt"])))
 
-    # --- tables
     per_crop = pd.DataFrame(rows)
     per_image = per_crop.groupby(["pair_id", "condition", "method"], as_index=False)[["psnr", "ssim"]].mean()
     summary = (per_image.groupby(["condition", "method"])
@@ -279,7 +261,6 @@ def main():
         dict(vars(args), test_scenes=sorted(test_scenes), val_scenes=sorted(val_scenes),
              n_test_images=len(test_pairs), n_val_images=len(val_pairs)), indent=2))
 
-    # --- print trial views
     pd.set_option("display.width", 200)
     fmt = lambda df: df.round(3).to_string(index=False)
     order = ["Noisy input"] + methods
