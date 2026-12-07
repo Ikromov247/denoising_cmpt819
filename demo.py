@@ -67,7 +67,13 @@ def main():
     args = parser.parse_args()
 
     t_start = time.time()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    
+    device = "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    elif torch.backends.mps.is_available():
+        device = "mps"
+    
     best = json.loads(Path(args.params).read_text())
     records = {name: load_record(getattr(args, key)) for name, key in DNCNN.items()}
     crops, test_pairs = load_demo_crops(args.data, args.cropsperimage, args.images)
